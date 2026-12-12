@@ -110,7 +110,7 @@ in a browser. Updates installed from inside the app don't hit this. To open it:
 3. Terminal alternative: `xattr -dr com.apple.quarantine "/Applications/LoFi HUD.app"`
 
 You only need to do this once per manual download. See
-[docs/LoFiHUD-1.3.0-Release-Notes.pdf](docs/LoFiHUD-1.3.0-Release-Notes.pdf) for a printable version.
+[docs/RELEASE_NOTES_1.3.0.md](docs/RELEASE_NOTES_1.3.0.md) for the full release notes.
 
 `swift scripts/make_icon.swift` regenerates `Resources/AppIcon.icns`.
 
