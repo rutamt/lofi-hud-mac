@@ -173,7 +173,7 @@ struct SettingsView: View {
             .accessibilityElement(children: .combine)
 
             HStack(spacing: 6) {
-                Text("LoFi HUD v\(AppInfo.version) • Created by Rutam and Gemini")
+                Text("LoFi HUD v\(AppInfo.version) • Made by Rutam, Gemini & Claude")
                 Text("•")
                 UninstallLink(model: model, theme: t)
             }

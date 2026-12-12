@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a release DMG and (optionally) publishes it as a GitHub release.
-#   scripts/release.sh 2.1.0              # test, build, package → build/LoFiHUD_v2.1.0.dmg
-#   scripts/release.sh 2.1.0 --publish    # …then tag v2.1.0 and upload with the GitHub CLI (gh)
+#   scripts/release.sh 1.3.0              # test, build, package → build/LoFiHUD_v1.3.0.dmg
+#   scripts/release.sh 1.3.0 --publish    # …then tag v1.3.0 and upload with the GitHub CLI (gh)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

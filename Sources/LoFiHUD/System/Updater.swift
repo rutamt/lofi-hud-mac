@@ -102,6 +102,58 @@ enum Updater {
         }
     }
 
+    // MARK: What's New
+
+    private static let lastSeenKey = "LastSeenVersion"
+
+    /// True once per version change. Always records the running version. With no record yet
+    /// (the first run of the first version that tracks this), an existing install counts as an
+    /// update and a brand-new one doesn't.
+    static func versionChangedSinceLastLaunch(hadExistingInstall: Bool) -> Bool {
+        let defaults = UserDefaults.standard
+        let last = defaults.string(forKey: lastSeenKey)
+        defaults.set(AppInfo.version, forKey: lastSeenKey)
+        guard let last else { return hadExistingInstall }
+        return isNewer(AppInfo.version, than: last)
+    }
+
+    /// Fetches the release notes (markdown body) for the running version; nil if unavailable.
+    static func fetchNotes(completion: @escaping (_ notes: String?, _ page: URL) -> Void) {
+        let tag = "v\(AppInfo.version)"
+        let page = URL(string: "https://github.com/\(repo)/releases/tag/\(tag)")!
+        guard let url = URL(string: "https://api.github.com/repos/\(repo)/releases/tags/\(tag)") else {
+            return completion(nil, page)
+        }
+        var request = URLRequest(url: url, timeoutInterval: 10)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("LoFiHUD/\(AppInfo.version)", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: request) { data, _, _ in
+            struct Payload: Decodable { let body: String? }
+            let body = data.flatMap { try? JSONDecoder().decode(Payload.self, from: $0) }?.body
+            DispatchQueue.main.async { completion(body, page) }
+        }.resume()
+    }
+
+    /// Condenses release-notes markdown into plain alert text.
+    static func plainNotes(_ markdown: String, limit: Int = 900) -> String {
+        var lines: [String] = []
+        for raw in markdown.split(separator: "\n", omittingEmptySubsequences: false) {
+            var line = String(raw).trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("##") { // headings: drop the version title, keep section names
+                line = line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces)
+                if line.lowercased().hasPrefix("lofi hud") { continue }
+                line = line.uppercased()
+            } else if line.hasPrefix("- ") || line.hasPrefix("* ") {
+                line = "• " + line.dropFirst(2)
+            }
+            line = line.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
+            lines.append(line)
+        }
+        var text = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        while text.contains("\n\n\n") { text = text.replacingOccurrences(of: "\n\n\n", with: "\n\n") }
+        return text.count > limit ? String(text.prefix(limit)) + "…" : text
+    }
+
     // MARK: Self-install
 
     /// The running .app, if it can be replaced in place (not a dev build, not run from a DMG).

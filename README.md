@@ -43,7 +43,10 @@ instead of Python, Tk and VLC.
   an existing one in `Ignored_Lofi`.
 - **Favorites** and a **Favorites Only** shuffle mode.
 - **Sleep timer** (15–90 min, or the end of the current song) with a 10 s fade-out.
-- **Ambient noise layer** (brown, pink or white noise) mixed under the music, with its own volume.
+- **Ambient noise** (brown, pink or white) with its own volume. It plays on its own, with or without
+  music, or tick **Only play noise while music is playing** to have it follow play/pause. The menu
+  bar icon changes to a wind symbol when only noise is playing, and the sleep timer fades it out
+  too.
 - **Hardware media keys**: keyboard ⏯ ⏭ ⏮, AirPods and Bluetooth headset buttons, and Control
   Center, all handled through the system Now Playing integration.
 - **Glass HUD overlay** with Now Playing and a live progress bar, play/pause, volume and library
@@ -62,8 +65,10 @@ instead of Python, Tk and VLC.
   while playing.
 - **Settings apply instantly**; there's no Save button. An option hides the Dock icon while
   Settings is open.
-- **Update check** against GitHub Releases (daily, optional). It notifies you and links to the DMG
-  without installing anything itself.
+- **Self-updating**: checks GitHub Releases daily (optional). **Install & Restart** downloads the
+  new DMG with a progress window, replaces the app in place and relaunches it, keeping your
+  settings. After an update, a **What's New** dialog shows the release notes once. If the app can't
+  replace itself (for example when it's run from the DMG), it falls back to opening the download.
 - **Smart titles**, **single instance**, **clean uninstall**, as before.
 
 Supported formats: MP3, AAC/M4A, ALAC, FLAC, WAV, AIFF and CAF. Files that can't be decoded are
@@ -85,16 +90,27 @@ Requires macOS 14+ and the Swift toolchain (the Xcode Command Line Tools are eno
 
 ```bash
 scripts/build.sh            # → build/LoFi HUD.app (release, ad-hoc signed)
-scripts/make_dmg.sh         # → build/LoFiHUD_v2.1.0.dmg (drag-to-Applications installer)
+scripts/make_dmg.sh         # → build/LoFiHUD_v<version>.dmg (drag-to-Applications installer)
 scripts/test.sh             # logic self-tests (queue, config, themes, key combos, scanning, updates)
 scripts/test.sh --audio     # + real-audio engine tests (gapless gap measurement, crossfade, undo…)
-scripts/release.sh 2.1.0    # test + build + DMG; add --publish to tag and upload a GitHub release
+scripts/release.sh 1.3.0    # test + build + DMG; add --publish to tag and upload a GitHub release
 ```
 
-Options: `VERSION=2.1.0 scripts/build.sh`, `UNIVERSAL=1` for arm64 + x86_64 (needs full Xcode).
+Options: `VERSION=1.3.0 scripts/build.sh` (defaults to the latest git tag, so run `git fetch --tags`
+first), `UNIVERSAL=1` for arm64 + x86_64 (needs full Xcode).
 
-The app is ad-hoc signed. On first launch of a downloaded copy, macOS asks you to allow it under
-**System Settings → Privacy & Security → Open Anyway**.
+### Opening an unsigned app
+
+The app is ad-hoc signed, not notarized, so macOS blocks the first launch of a copy you downloaded
+in a browser. Updates installed from inside the app don't hit this. To open it:
+
+1. Drag **LoFi HUD** into Applications and double-click it. macOS says it can't be verified. Click **Done**.
+2. Open **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway**
+   next to the LoFi HUD message. Enter your password or Touch ID, then click **Open Anyway** again.
+3. Terminal alternative: `xattr -dr com.apple.quarantine "/Applications/LoFi HUD.app"`
+
+You only need to do this once per manual download. See
+[docs/LoFiHUD-1.3.0-Release-Notes.pdf](docs/LoFiHUD-1.3.0-Release-Notes.pdf) for a printable version.
 
 `swift scripts/make_icon.swift` regenerates `Resources/AppIcon.icns`.
 
@@ -132,5 +148,6 @@ Sources/LoFiHUD/
 
 ## Credits
 
-- Created by Rutam and Gemini; native macOS port with Claude.
+- Dreamed up by Rutam, first sketched with Gemini, and rebuilt as a native Mac app with Claude:
+  three minds, one very chill playlist.
 - Free music: [OpenLofi](https://github.com/btahir/open-lofi) by Bashar Tahir.

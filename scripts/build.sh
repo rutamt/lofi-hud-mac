@@ -5,7 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${VERSION:-2.1.0}"
+# Default to the highest version tag (v1.3.0 -> 1.3.0); release.sh passes VERSION explicitly.
+VERSION="${VERSION:-$(git tag --sort=-v:refname 2>/dev/null | head -1 | sed 's/^v//' || true)}"
+VERSION="${VERSION:-0.0.0}"
 BUILD_NUMBER="${BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
 APP="build/LoFi HUD.app"
 

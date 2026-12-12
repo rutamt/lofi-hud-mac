@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${VERSION:-2.1.0}"
+VERSION="${VERSION:-$(git tag --sort=-v:refname 2>/dev/null | head -1 | sed 's/^v//' || true)}"
+VERSION="${VERSION:-0.0.0}"
 APP="build/LoFi HUD.app"
 DMG="build/LoFiHUD_v${VERSION}.dmg"
 [[ -d "$APP" ]] || VERSION="$VERSION" scripts/build.sh

@@ -5,29 +5,30 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
     private unowned let app: AppController
-    private var isPlayingIcon: Bool?
+    private var iconState: Int?
 
     init(app: AppController) {
         self.app = app
         super.init()
         item.button?.toolTip = "LoFi HUD Idle"
-        setIcon(playing: false)
+        setIcon(playing: false, noiseOnly: false)
         menu.delegate = self
         menu.autoenablesItems = false
         item.menu = menu
     }
 
-    func update(tooltip: String, playing: Bool) {
+    func update(tooltip: String, playing: Bool, noiseOnly: Bool = false) {
         item.button?.toolTip = String(tooltip.prefix(120))
-        setIcon(playing: playing)
+        setIcon(playing: playing, noiseOnly: noiseOnly)
     }
 
-    private func setIcon(playing: Bool) {
-        guard isPlayingIcon != playing else { return }
-        isPlayingIcon = playing
-        let image = NSImage(
-            systemSymbolName: playing ? "waveform" : "music.note",
-            accessibilityDescription: playing ? "LoFi HUD, playing" : "LoFi HUD")
+    private func setIcon(playing: Bool, noiseOnly: Bool) {
+        let state = playing ? 1 : (noiseOnly ? 2 : 0)
+        guard iconState != state else { return }
+        iconState = state
+        let symbol = ["music.note", "waveform", "wind"][state]
+        let description = ["LoFi HUD", "LoFi HUD, playing", "LoFi HUD, ambient noise"][state]
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: description)
         image?.isTemplate = true
         item.button?.image = image
     }

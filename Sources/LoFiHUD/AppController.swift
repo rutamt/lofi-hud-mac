@@ -26,6 +26,7 @@ final class AppController {
     private var playWhenLoaded = false
     private(set) var lastRemoved: Player.Removed?
     private(set) var availableUpdate: Updater.Release?
+    private let hadExistingInstall: Bool
     private(set) var sleep = SleepMode.off
     private var sleepTimer: Timer?
 
@@ -39,6 +40,7 @@ final class AppController {
 
     init(instance: SingleInstance) {
         self.instance = instance
+        hadExistingInstall = FileManager.default.fileExists(atPath: Paths.configURL.path)
         config = ConfigStore.load()
         state = PlaybackState.load()
         favorites = Set(state.favorites)
@@ -70,6 +72,7 @@ final class AppController {
         watchMusicFolder()
         playbackChanged()
         scheduleAutoUpdateCheck()
+        announceUpdateIfNeeded()
     }
 
     private func configurePlayer() {
@@ -384,7 +387,7 @@ final class AppController {
 
     private func sleepTimerFired() {
         cancelSleep()
-        guard player.isPlaying else { return }
+        guard player.isPlaying || player.isNoisePlaying else { return }
         player.fadeOutAndPause(over: Self.sleepFadeSeconds) { [weak self] in
             self?.toast(.sleepDone)
             self?.playbackChanged()
@@ -420,6 +423,23 @@ final class AppController {
                 if interactive { self.alert("You’re up to date", "LoFi HUD \(AppInfo.version) is the latest version.") }
             case .failure(let error):
                 if interactive { self.alert("Couldn’t check for updates", error.localizedDescription) }
+            }
+        }
+    }
+
+    /// After an update, show what changed (the GitHub release notes) once.
+    private func announceUpdateIfNeeded() {
+        guard Paths.devHome == nil, Updater.versionChangedSinceLastLaunch(hadExistingInstall: hadExistingInstall) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            Updater.fetchNotes { notes, page in
+                let alert = NSAlert()
+                alert.messageText = "LoFi HUD updated to \(AppInfo.version)"
+                alert.informativeText = notes.map { Updater.plainNotes($0) } ?? "You’re now on version \(AppInfo.version)."
+                alert.addButton(withTitle: "OK")
+                alert.addButton(withTitle: "Release Notes")
+                NSApp.activate()
+                if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.open(page) }
+                _ = self
             }
         }
     }
@@ -511,12 +531,14 @@ final class AppController {
         let tooltip: String
         if player.isPlaying {
             tooltip = "LoFi HUD ▶ \(title ?? "Playing")"
+        } else if player.isNoisePlaying {
+            tooltip = "LoFi HUD 🌧 Ambient noise"
         } else if let title {
             tooltip = "LoFi HUD ⏸ \(title)"
         } else {
             tooltip = "LoFi HUD Idle"
         }
-        statusMenu?.update(tooltip: tooltip, playing: player.isPlaying)
+        statusMenu?.update(tooltip: tooltip, playing: player.isPlaying, noiseOnly: !player.isPlaying && player.isNoisePlaying)
         media.updateNowPlaying(
             title: title, isPlaying: player.isPlaying, elapsed: player.elapsed, duration: player.duration)
         evaluateAutoPause()

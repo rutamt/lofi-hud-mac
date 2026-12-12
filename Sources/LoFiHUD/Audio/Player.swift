@@ -246,6 +246,9 @@ final class Player {
 
     // MARK: Ambient noise
 
+    /// True while ambient noise is audibly playing (with or without music).
+    var isNoisePlaying: Bool { noiseKind != .off && !noiseSilenced && noiseNode.isPlaying && engine.isRunning }
+
     func setNoise(_ kind: Noise.Kind, volume: Int, onlyWithMusic: Bool = false) {
         noiseNode.volume = Float(max(0, min(100, volume))) / 100
         if onlyWithMusic != noiseOnlyWithMusic {
@@ -283,7 +286,7 @@ final class Player {
 
     /// Fade everything out over `seconds`, then pause and restore the level.
     func fadeOutAndPause(over seconds: TimeInterval, completion: @escaping () -> Void) {
-        guard isPlaying else { completion(); return }
+        guard isPlaying || isNoisePlaying else { completion(); return }
         cancelSleepFade()
         let start = Date()
         sleepFade = Timer.scheduledTimer(withTimeInterval: 1.0 / 20, repeats: true) { [weak self] timer in
@@ -292,7 +295,14 @@ final class Player {
             self.engine.mainMixerNode.outputVolume = Float(1 - p)
             if p >= 1 {
                 self.noiseSilenced = true
-                self.pause()  // cancels the fade and restores the level
+                if self.isPlaying {
+                    self.pause()  // cancels the fade and restores the level
+                } else {
+                    // Noise-only session: nothing else to pause, just silence the engine.
+                    self.noiseNode.pause()
+                    self.engine.pause()
+                    self.cancelSleepFade()
+                }
                 completion()
             }
         }
