@@ -159,9 +159,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             return mi
         }
         items.append(.separator())
-        let note = NSMenuItem(title: "Plays under the music while it’s playing", action: nil, keyEquivalent: "")
-        note.isEnabled = false
-        items.append(note)
+        let only = item("Only While Music Plays") { [app] in app.update { $0.noiseOnlyWithMusic.toggle() } }
+        only.state = config.noiseOnlyWithMusic ? .on : .off
+        items.append(only)
         return items
     }
 

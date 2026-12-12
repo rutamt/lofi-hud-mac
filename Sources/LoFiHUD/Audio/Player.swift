@@ -42,6 +42,10 @@ final class Player {
     private let noiseNode = AVAudioPlayerNode()
     private var noiseKind = Noise.Kind.off
     private var noiseScheduled = false
+    /// When set, noise plays only while the music is playing.
+    private var noiseOnlyWithMusic = false
+    /// Set when the sleep timer fades everything out; cleared by the next play().
+    private var noiseSilenced = false
 
     private var volume: Int
     private var frozenElapsed: TimeInterval?  // position while paused or not yet loaded
@@ -174,8 +178,9 @@ final class Player {
     func play() -> Bool {
         guard !queue.isEmpty, !isPlaying else { return false }
         cancelSleepFade()
+        noiseSilenced = false
         if currentURL != nil, decks[cur].file != nil, !needsReschedule, ensureEngine(), decks[cur].node.start() {
-            startNoiseIfNeeded()
+            startNoiseIfNeeded(musicStarting: true)
             isPlaying = true
             frozenElapsed = nil
             startMonitor()
@@ -194,8 +199,11 @@ final class Player {
         finishFade()
         frozenElapsed = elapsed
         decks[cur].node.pause()
-        noiseNode.pause()
-        engine.pause()
+        // Ambient noise keeps running on its own; only pause the engine when nothing else needs it.
+        if noiseKind == .off || noiseSilenced || noiseOnlyWithMusic {
+            noiseNode.pause()
+            engine.pause()
+        }
         isPlaying = false
         stopMonitor()
         return true
@@ -233,21 +241,37 @@ final class Player {
     func stop() {
         stopEverything()
         isPlaying = false
+        startNoiseIfNeeded()
     }
 
     // MARK: Ambient noise
 
-    func setNoise(_ kind: Noise.Kind, volume: Int) {
+    func setNoise(_ kind: Noise.Kind, volume: Int, onlyWithMusic: Bool = false) {
         noiseNode.volume = Float(max(0, min(100, volume))) / 100
+        if onlyWithMusic != noiseOnlyWithMusic {
+            noiseOnlyWithMusic = onlyWithMusic
+            if onlyWithMusic, !isPlaying {
+                noiseNode.pause()
+                if noiseKind != .off { engine.pause() }
+            } else if !onlyWithMusic {
+                startNoiseIfNeeded()
+            }
+        }
         guard kind != noiseKind else { return }
         noiseKind = kind
         noiseNode.stop()
         noiseScheduled = false
-        if isPlaying { startNoiseIfNeeded() }
+        if kind != .off { noiseSilenced = false }
+        startNoiseIfNeeded()
+        // Noise was the only thing keeping the engine alive.
+        if kind == .off, !isPlaying { engine.pause() }
     }
 
-    private func startNoiseIfNeeded() {
-        guard noiseKind != .off else { return }
+    /// Plays noise independently of the music, unless a sleep fade has silenced it.
+    private func startNoiseIfNeeded(musicStarting: Bool = false) {
+        guard noiseKind != .off, !noiseSilenced,
+              !noiseOnlyWithMusic || isPlaying || musicStarting,
+              ensureEngine() else { return }
         if !noiseScheduled, let buffer = Noise.buffer(noiseKind) {
             noiseNode.scheduleBuffer(buffer, at: nil, options: .loops)
             noiseScheduled = true
@@ -267,6 +291,7 @@ final class Player {
             let p = min(1, Date().timeIntervalSince(start) / seconds)
             self.engine.mainMixerNode.outputVolume = Float(1 - p)
             if p >= 1 {
+                self.noiseSilenced = true
                 self.pause()  // cancels the fade and restores the level
                 completion()
             }
@@ -369,7 +394,7 @@ final class Player {
                 continue
             }
             queue.select(i, remember: remember)
-            startNoiseIfNeeded()
+            startNoiseIfNeeded(musicStarting: true)
             currentURL = url
             frozenElapsed = nil
             needsReschedule = false

@@ -74,7 +74,8 @@ final class AppController {
 
     private func configurePlayer() {
         player.crossfade = Double(config.crossfade)
-        player.setNoise(Noise.Kind(rawValue: config.noise) ?? .off, volume: config.noiseVolume)
+        player.setNoise(Noise.Kind(rawValue: config.noise) ?? .off, volume: config.noiseVolume,
+                        onlyWithMusic: config.noiseOnlyWithMusic)
         applyFavoritesFilter()
     }
 
@@ -326,7 +327,8 @@ final class AppController {
         if bindings(old) != bindings(c) { hotkeys.update(c) }
         media.isEnabled = c.enableHardwareKeys
         player.crossfade = Double(c.crossfade)
-        player.setNoise(Noise.Kind(rawValue: c.noise) ?? .off, volume: c.noiseVolume)
+        player.setNoise(Noise.Kind(rawValue: c.noise) ?? .off, volume: c.noiseVolume,
+                        onlyWithMusic: c.noiseOnlyWithMusic)
         if old.favoritesOnly != c.favoritesOnly {
             applyFavoritesFilter()
             if c.favoritesOnly && player.filterFellBack {

@@ -332,6 +332,7 @@ private struct PlaybackTab: View {
                         .frame(width: 180)
                         .accessibilityLabel("Noise volume")
                 }
+                ToggleRow("Only play noise while music is playing", isOn: $model.draft.noiseOnlyWithMusic, theme: t)
             }
             ToggleRow(
                 "Favorites only",

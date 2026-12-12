@@ -41,6 +41,7 @@ struct AppConfig: Codable, Equatable {
     var crossfade = 0
     var noise = "off"
     var noiseVolume = 30
+    var noiseOnlyWithMusic = false
     var favoritesOnly = false
     var checkForUpdates = true
 
@@ -83,6 +84,7 @@ struct AppConfig: Codable, Equatable {
         case crossfade
         case noise
         case noiseVolume = "noise_volume"
+        case noiseOnlyWithMusic = "noise_only_with_music"
         case favoritesOnly = "favorites_only"
         case checkForUpdates = "check_for_updates"
     }
@@ -126,6 +128,7 @@ struct AppConfig: Codable, Equatable {
         v(.crossfade, &crossfade)
         v(.noise, &noise)
         v(.noiseVolume, &noiseVolume)
+        v(.noiseOnlyWithMusic, &noiseOnlyWithMusic)
         v(.favoritesOnly, &favoritesOnly)
         v(.checkForUpdates, &checkForUpdates)
         normalize()
