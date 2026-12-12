@@ -67,7 +67,7 @@ instead of Python, Tk and VLC.
   Settings is open.
 - **Self-updating**: checks GitHub Releases daily (optional). **Install & Restart** downloads the
   new DMG with a progress window, replaces the app in place and relaunches it, keeping your
-  settings. After an update, a **What's New** dialog shows the release notes once. If the app can't
+  settings. After an update, a **What's New** window shows the release notes once, inside the app. If the app can't
   replace itself (for example when it's run from the DMG), it falls back to opening the download.
 - **Smart titles**, **single instance**, **clean uninstall**, as before.
 

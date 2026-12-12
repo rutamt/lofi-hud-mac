@@ -14,6 +14,7 @@ enum Updater {
         let version: String
         let page: URL
         let dmg: URL?
+        var body: String? = nil
     }
 
     /// `owner/repo`, from Info.plist so forks can point elsewhere.
@@ -61,11 +62,11 @@ enum Updater {
 
     static func parse(_ data: Data) -> Release? {
         struct Asset: Decodable { let name: String; let browser_download_url: URL }
-        struct Payload: Decodable { let tag_name: String; let html_url: URL; let assets: [Asset]? }
+        struct Payload: Decodable { let tag_name: String; let html_url: URL; let assets: [Asset]?; let body: String? }
         guard let p = try? JSONDecoder().decode(Payload.self, from: data) else { return nil }
         let version = p.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
         let dmg = p.assets?.first { $0.name.lowercased().hasSuffix(".dmg") }?.browser_download_url
-        return Release(version: version, page: p.html_url, dmg: dmg)
+        return Release(version: version, page: p.html_url, dmg: dmg, body: p.body)
     }
 
     /// Numeric dotted comparison: "2.10.0" > "2.9.1".
@@ -81,24 +82,23 @@ enum Updater {
 
     static func presentAvailable(_ release: Release) {
         let canInstall = release.dmg != nil && installDestination != nil
-        let alert = NSAlert()
-        alert.messageText = "LoFi HUD \(release.version) is available"
-        alert.informativeText = canInstall
-            ? "You have \(AppInfo.version). LoFi HUD will download the update, replace itself and relaunch. Your settings are kept."
-            : "You have \(AppInfo.version). Download the DMG, quit LoFi HUD, and drag the new app into Applications to replace it. Your settings are kept."
-        alert.addButton(withTitle: canInstall ? "Install & Restart" : "Download")
-        alert.addButton(withTitle: "Release Notes")
-        alert.addButton(withTitle: "Later")
-        NSApp.activate()
-        switch alert.runModal() {
-        case .alertFirstButtonReturn:
+        let notes = release.body.flatMap { $0.isEmpty ? nil : $0 }
+        let install = ReleaseNotesWindow.Button(title: canInstall ? "Install & Restart" : "Download") {
             if canInstall, let dmg = release.dmg {
                 MainActor.assumeIsolated { install(dmg: dmg, release: release) }
             } else {
                 NSWorkspace.shared.open(release.dmg ?? release.page)
             }
-        case .alertSecondButtonReturn: NSWorkspace.shared.open(release.page)
-        default: break
+        }
+        MainActor.assumeIsolated {
+            ReleaseNotesWindow.show(
+                title: "LoFi HUD \(release.version) is available",
+                subtitle: canInstall
+                    ? "You have \(AppInfo.version). LoFi HUD will download the update, replace itself and relaunch. Your settings are kept."
+                    : "You have \(AppInfo.version). Download the DMG, quit LoFi HUD, and drag the new app into Applications to replace it.",
+                markdown: notes,
+                primary: install,
+                secondary: .init(title: "Later") {})
         }
     }
 
@@ -118,11 +118,10 @@ enum Updater {
     }
 
     /// Fetches the release notes (markdown body) for the running version; nil if unavailable.
-    static func fetchNotes(completion: @escaping (_ notes: String?, _ page: URL) -> Void) {
+    static func fetchNotes(completion: @escaping (_ notes: String?) -> Void) {
         let tag = "v\(AppInfo.version)"
-        let page = URL(string: "https://github.com/\(repo)/releases/tag/\(tag)")!
         guard let url = URL(string: "https://api.github.com/repos/\(repo)/releases/tags/\(tag)") else {
-            return completion(nil, page)
+            return completion(nil)
         }
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -130,28 +129,8 @@ enum Updater {
         URLSession.shared.dataTask(with: request) { data, _, _ in
             struct Payload: Decodable { let body: String? }
             let body = data.flatMap { try? JSONDecoder().decode(Payload.self, from: $0) }?.body
-            DispatchQueue.main.async { completion(body, page) }
+            DispatchQueue.main.async { completion(body) }
         }.resume()
-    }
-
-    /// Condenses release-notes markdown into plain alert text.
-    static func plainNotes(_ markdown: String, limit: Int = 900) -> String {
-        var lines: [String] = []
-        for raw in markdown.split(separator: "\n", omittingEmptySubsequences: false) {
-            var line = String(raw).trimmingCharacters(in: .whitespaces)
-            if line.hasPrefix("##") { // headings: drop the version title, keep section names
-                line = line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces)
-                if line.lowercased().hasPrefix("lofi hud") { continue }
-                line = line.uppercased()
-            } else if line.hasPrefix("- ") || line.hasPrefix("* ") {
-                line = "• " + line.dropFirst(2)
-            }
-            line = line.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
-            lines.append(line)
-        }
-        var text = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        while text.contains("\n\n\n") { text = text.replacingOccurrences(of: "\n\n\n", with: "\n\n") }
-        return text.count > limit ? String(text.prefix(limit)) + "…" : text
     }
 
     // MARK: Self-install

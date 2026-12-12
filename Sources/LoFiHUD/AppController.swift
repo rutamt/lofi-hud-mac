@@ -431,14 +431,14 @@ final class AppController {
     private func announceUpdateIfNeeded() {
         guard Paths.devHome == nil, Updater.versionChangedSinceLastLaunch(hadExistingInstall: hadExistingInstall) else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-            Updater.fetchNotes { notes, page in
-                let alert = NSAlert()
-                alert.messageText = "LoFi HUD updated to \(AppInfo.version)"
-                alert.informativeText = notes.map { Updater.plainNotes($0) } ?? "You’re now on version \(AppInfo.version)."
-                alert.addButton(withTitle: "OK")
-                alert.addButton(withTitle: "Release Notes")
-                NSApp.activate()
-                if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.open(page) }
+            Updater.fetchNotes { notes in
+                MainActor.assumeIsolated {
+                    ReleaseNotesWindow.show(
+                        title: "LoFi HUD updated to \(AppInfo.version)",
+                        subtitle: "Here’s what’s new.",
+                        markdown: notes ?? "You’re now on version \(AppInfo.version).",
+                        primary: .init(title: "Done") {})
+                }
                 _ = self
             }
         }

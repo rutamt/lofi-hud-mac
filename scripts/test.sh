@@ -13,7 +13,7 @@ swiftc -O -target "$(uname -m)-apple-macos14.0" -o "$WORK/selftest" \
     "$SRC/Core/"*.swift \
     "$SRC/Input/KeyCodes.swift" "$SRC/Input/Hotkeys.swift" \
     "$SRC/Audio/PlayQueue.swift" "$SRC/Audio/Library.swift" \
-    "$SRC/System/Updater.swift" \
+    "$SRC/System/Updater.swift" "$SRC/UI/ReleaseNotesWindow.swift" \
     "$WORK/main.swift"
 "$WORK/selftest"
 
@@ -21,7 +21,7 @@ if [[ "${1:-}" == "--audio" ]]; then
     mkdir -p "$WORK/audio"
     cp Tests/AudioSmokeTest.swift "$WORK/audio/main.swift"
     swiftc -O -target "$(uname -m)-apple-macos14.0" -o "$WORK/audiotest" \
-        "$SRC/Core/"*.swift "$SRC/Audio/"*.swift "$SRC/System/Updater.swift" \
+        "$SRC/Core/"*.swift "$SRC/Audio/"*.swift "$SRC/System/Updater.swift" "$SRC/UI/ReleaseNotesWindow.swift" \
         "$WORK/audio/main.swift"
     "$WORK/audiotest"
 fi
